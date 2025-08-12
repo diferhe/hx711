@@ -31,8 +31,8 @@ pub const HX711_MAXIMUM: i32 = 2i32.saturating_pow(24 - 1) - 1;
 
 const HX711_DELAY_TIME_US: u32 = 1;
 
-const HX711_TARE_DELAY_TIME_US: u32 = 5000;
-const HX711_TARE_SLEEP_TIME_US: u32 = 10000;
+const HX711_AVG_DELAY_TIME_US: u32 = 5000;
+const HX711_AVG_SLEEP_TIME_US: u32 = 10000;
 
 /// Device driver for the HX711 load cell amplifier.
 pub struct HX711<SckPin, DTPin, Delay> {
@@ -78,7 +78,7 @@ where
     }
 
     /// Returns true if the load cell amplifier has a value ready to be read.
-    pub fn is_ready(&mut self) -> bool {
+    pub fn _is_ready(&mut self) -> bool {
         self.dt_pin.is_low().unwrap()
     }
 
@@ -154,6 +154,21 @@ where
 
         signed
     }
+
+    fn read_avg(&mut self, num_samples: usize) -> i32 {
+        let mut current;
+        let mut average: f32 = 0.0;
+        for n in 1..=num_samples {
+            while !self._is_ready() {
+                self.delay.delay_us(HX711_AVG_DELAY_TIME_US);
+            }
+            current = self.read_bits() as f32;
+            self.delay.delay_us(HX711_AVG_SLEEP_TIME_US);
+            average += (current - average) / (n as f32);
+        }
+
+        average as i32
+    }
 }
 
 impl<SckPin, DTPin, Delay, ESCK, EDT> LoadCell for HX711<SckPin, DTPin, Delay>
@@ -169,9 +184,13 @@ where
 
     type NotReadyError = NotReadyError;
 
+    fn is_ready(&mut self) -> bool {
+        self._is_ready()
+    }
+
     fn read(&mut self) -> Result<i32, Self::NotReadyError> {
         // TODO: change this to return an option or error if the device is not ready.
-        if !self.is_ready() {
+        if !self._is_ready() {
             return Err(NotReadyError);
         }
         let signed = self.read_bits();
@@ -203,17 +222,13 @@ where
     }
 
     fn tare(&mut self, num_samples: usize) {
-        let mut current;
-        let mut average: f32 = 0.0;
-        for n in 1..=num_samples {
-            while !self.is_ready() {
-                self.delay.delay_us(HX711_TARE_DELAY_TIME_US);
-            }
-            current = self.read_bits() as f32;
-            self.delay.delay_us(HX711_TARE_SLEEP_TIME_US);
-            average += (current - average) / (n as f32);
-        }
+        self.offset = self.read_avg(num_samples);
+    }
 
-        self.offset = average as Self::Offset;
+    fn read_avg(&mut self, num_samples: usize) -> Self::Offset {
+        let signed = self.read_avg(num_samples);
+
+        self.last_reading = signed - self.offset;
+        self.last_reading
     }
 }

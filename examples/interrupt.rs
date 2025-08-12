@@ -119,7 +119,7 @@ fn handler() {
     critical_section::with(|cs| {
         let mut bind = HX711_MUTEX.borrow_ref_mut(cs);
         let hx711 = bind.borrow_mut().as_mut().unwrap();
-        if hx711.is_ready() {
+        if hx711._is_ready() {
             HX711_READING_MUTEX.borrow(cs).set(hx711.read().unwrap());
         }
 

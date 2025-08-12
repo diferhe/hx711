@@ -15,7 +15,7 @@ pub trait LoadCell {
     type NotReadyError;
 
     /// Read the value from the load cell after applying the offset.
-    fn read(&mut self) -> Result<i32, Self::NotReadyError>;
+    fn read(&mut self) -> Result<Self::Offset, Self::NotReadyError>;
 
     /// Read the value after applying scaling.
     ///
@@ -25,6 +25,12 @@ pub trait LoadCell {
 
     /// Zero the load cell offset by averaging `num_samples` readings
     fn tare(&mut self, num_samples: usize);
+
+    /// Read the average value from the load cell.
+    fn read_avg(&mut self, num_samples: usize) -> Self::Offset;
+
+    /// Check if the load cell is ready to be read.
+    fn is_ready(&mut self) -> bool;
 
     /// Set the load cell offset.
     fn set_offset(&mut self, offset: Self::Offset);
